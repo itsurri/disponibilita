@@ -224,6 +224,11 @@
   .mt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 9px; }
   .pl { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
   .pl span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plbtn { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+  .plbtn span { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+  .plbtn:active span { color: var(--court); }
+  .modal .pm-club { font-family: var(--disp); text-transform: uppercase; letter-spacing: .08em; font-size: 15px; color: var(--clay-2); margin: 16px 0 2px; }
+  .modal .match { padding: 11px 0; }
   .vs { font-family: var(--disp); text-transform: uppercase; letter-spacing: .12em; font-size: 13px; color: var(--clay-2); }
   .mt-n {
     margin-left: auto; align-self: center;
@@ -719,9 +724,9 @@ function htmlIncontri() {
     if (ms.length) {
       corpo = `<div class="card">${shown.map(m => `<div class="match">
           <div class="mt-top">
-            <span class="pl">${lvBadge(m.a.lv)}<span>${esc(m.a.name)}</span></span>
+            <button type="button" class="pl plbtn" data-act="player-matches" data-id="${m.a.id}">${lvBadge(m.a.lv)}<span>${esc(m.a.name)}</span></button>
             <span class="vs">contro</span>
-            <span class="pl">${lvBadge(m.b.lv)}<span>${esc(m.b.name)}</span></span>
+            <button type="button" class="pl plbtn" data-act="player-matches" data-id="${m.b.id}">${lvBadge(m.b.lv)}<span>${esc(m.b.name)}</span></button>
           </div>
           <div class="mt-slots">${fmtShared(m.shared).map(s => `<span class="slot">${s}</span>`).join('')}<span class="mt-n">${m.shared.length} ${m.shared.length === 1 ? 'ora' : 'ore'}</span></div>
         </div>`).join('')}</div>`;
@@ -1037,6 +1042,31 @@ function modalNuovaPersona() {
     <button class="btn" data-act="do-new-person" style="width:100%">Aggiungi</button>`);
   setTimeout(() => { const i = document.getElementById('mNome'); if (i) i.focus(); }, 60);
 }
+/* tutte le partite possibili di un giocatore, circolo per circolo */
+function modalPartiteGiocatore(id) {
+  const p = data.people.find(x => x.id === id); if (!p) return;
+  const clubs = data.clubs.filter(c => (p.clubIds || []).indexOf(c.id) >= 0);
+  let tot = 0;
+  const sez = clubs.map(c => {
+    const ms = findMatches(c.id).filter(m => m.a.id === id || m.b.id === id)
+      .map(m => ({ o: m.a.id === id ? m.b : m.a, shared: m.shared }));
+    tot += ms.length;
+    const corpo = ms.length ? ms.map(m => `<div class="match">
+        <div class="mt-top"><span class="vs">contro</span><span class="pl">${lvBadge(m.o.lv)}<span>${esc(m.o.name)}</span></span></div>
+        <div class="mt-slots">${fmtShared(m.shared).map(s => `<span class="slot">${s}</span>`).join('')}<span class="mt-n">${m.shared.length} ${m.shared.length === 1 ? 'ora' : 'ore'}</span></div>
+      </div>`).join('') : `<p class="hint" style="padding:6px 0">Nessuna partita possibile in questo circolo.</p>`;
+    return (clubs.length > 1 ? `<div class="pm-club">${esc(c.name)} · ${ms.length}</div>` : '') + corpo;
+  }).join('');
+  const sub = !clubs.length ? 'Non è iscritto a nessun circolo.'
+    : !p.lv ? 'Non ha il livello: impostalo con la matita in Disponibilità.'
+    : !countSlots(p) ? 'Non ha ancora segnato le sue ore.'
+    : tot ? `${tot} ${tot === 1 ? 'partita possibile' : 'partite possibili'}` : 'Nessuna partita possibile.';
+  openModal(`<h3>${esc(p.name)}</h3>
+    <p class="hint" style="padding:0 0 4px">${sub}</p>
+    ${clubs.length && p.lv && countSlots(p) ? sez : ''}
+    <button class="btn ghost" data-act="close-modal" style="width:100%;margin-top:14px">Chiudi</button>`);
+}
+
 function modalScegliPersona() {
   if (!data.people.length) {
     openModal(`<h3>Segna disponibilità</h3>
@@ -1068,6 +1098,8 @@ document.addEventListener('click', e => {
   else if (act === 'open-grid') { view.personId = id; view.screen = 'griglia'; closeModal(); render(); window.scrollTo(0,0); }
   else if (act === 'do-pick-grid') { view.personId = id; view.screen = 'griglia'; view.tab = 'disponibilita'; closeModal(); render(); window.scrollTo(0,0); }
   else if (act === 'more-matches') { view.allMatches = true; render(); }
+  else if (act === 'player-matches') modalPartiteGiocatore(id);
+  else if (act === 'close-modal') closeModal();
   else if (act === 'go-incontri') { view.screen = null; view.tab = 'incontri'; render(); window.scrollTo(0,0); }
   else if (act === 'peek') {
     const k = slotKey(+btn.dataset.d, +btn.dataset.h);
